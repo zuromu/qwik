@@ -1,4 +1,5 @@
-import { $ } from '@qwik.dev/core';
+import { $, getLocale, useTask$ } from '@qwik.dev/core';
+import { renderToString } from '@qwik.dev/core/server';
 import {
   _ComputedSignalInternal as ComputedSignalInternal,
   Fragment as Component,
@@ -2140,5 +2141,30 @@ describe.each([
       expect(document.querySelector('main')!.textContent).toBe('');
       expect(waiting.user!.$errorEffects$?.size ?? 0).toBe(0);
     });
+  });
+});
+
+describe('request locale during SSR', () => {
+  it('should be readable in a computed and in track()', async () => {
+    const Cmp = component$(() => {
+      const tracked = useSignal('');
+      const computed = useComputed$(() => getLocale('none'));
+      const nested = useComputed$(() => `${computed.value}-${getLocale('none')}`);
+      useTask$(({ track }) => {
+        tracked.value = track(() => getLocale('none'));
+      });
+      return (
+        <p>
+          {getLocale('none')}|{computed.value}|{nested.value}|{tracked.value}
+        </p>
+      );
+    });
+
+    const result = await renderToString(<Cmp />, {
+      containerTagName: 'div',
+      serverData: { locale: 'fr' },
+    });
+    const text = result.html.match(/<p[^>]*>(.*?)<\/p>/s)![1].replace(/<[^>]*>/g, '');
+    expect(text).toBe('fr|fr|fr-fr|fr');
   });
 });

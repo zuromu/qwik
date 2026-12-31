@@ -43,8 +43,10 @@ export function getLocale(defaultLocale?: string): string {
 
   if (localeStore.locale === undefined) {
     const ctx = tryGetInvokeContext();
-    if (ctx && ctx.$locale$) {
-      return ctx.$locale$;
+    // A computed or a `track()` callback runs in its own context, which only knows its container.
+    const locale = ctx?.$locale$ || ctx?.$container$?.$locale$;
+    if (locale) {
+      return locale;
     }
     if (defaultLocale !== undefined) {
       return defaultLocale;
