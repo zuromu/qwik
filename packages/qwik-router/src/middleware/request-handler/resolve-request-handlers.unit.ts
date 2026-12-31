@@ -195,11 +195,13 @@ describe('resolve-request-handler', () => {
 
       const handlers = resolveRequestHandlers(undefined, route, 'GET', false, vi.fn());
 
-      await handlers[3]({
+      await handlers[4]({
         sharedMap: new Map([
           [IsQLoader, true],
           [QLoaderId, 'layout-loader'],
         ] as any),
+        originalUrl: new URL('http://localhost:3000/'),
+        basePathname: '/',
       } as any);
 
       expect(pageOnRequest).not.toHaveBeenCalled();
@@ -221,11 +223,13 @@ describe('resolve-request-handler', () => {
 
       const handlers = resolveRequestHandlers(undefined, route, 'GET', false, vi.fn());
 
-      await handlers[3]({
+      await handlers[4]({
         sharedMap: new Map([
           [IsQLoader, true],
           [QLoaderId, 'page-loader'],
         ] as any),
+        originalUrl: new URL('http://localhost:3000/'),
+        basePathname: '/',
       } as any);
 
       expect(pageOnRequest).toHaveBeenCalledTimes(1);
@@ -331,7 +335,11 @@ describe('resolve-request-handler', () => {
       expect(handlers[2]).toBe(serverPluginOnRequest);
       expect(handlers[3]).not.toBe(routeOnRequest);
       expect(handlers[4]).not.toBe(routeOnRequest);
-      handlers[4]({ sharedMap: new Map() } as any);
+      handlers[5]({
+        sharedMap: new Map(),
+        originalUrl: new URL('http://localhost:3000/'),
+        basePathname: '/',
+      } as any);
       expect(routeOnRequest).toHaveBeenCalledTimes(1);
     });
   });
@@ -622,6 +630,39 @@ describe('resolve-request-handler', () => {
       expect(handlers).toContain(fixStaticTrailingSlash);
       expect(handlers).not.toContain(fixTrailingSlash);
     });
+
+    it('should redirect before route middleware runs', async () => {
+      let middlewareRan = false;
+      const route: LoadedRoute = {
+        $routeName$: '/about',
+        $params$: {},
+        $mods$: [
+          {
+            onRequest: () => {
+              middlewareRan = true;
+            },
+            default: () => null,
+          } as RouteModule,
+        ],
+      };
+      globalThis.__NO_TRAILING_SLASH__ = false;
+      const serverRequestEv = createMockServerRequestEvent('http://localhost:3000/about', 'GET');
+      const requestEv = createRequestEvent(serverRequestEv, route, [], '/', vi.fn());
+
+      const handlers = resolveRequestHandlers(undefined, route, 'GET', false, vi.fn());
+      try {
+        for (const handler of handlers) {
+          await (handler as any)(requestEv);
+        }
+      } catch (e) {
+        if (!(e instanceof RedirectMessage)) {
+          throw e;
+        }
+      }
+
+      expect(middlewareRan).toBe(false);
+      expect(requestEv.headers.get('Location')).toBe('/about/');
+    });
   });
 
   describe('server error handling', () => {
@@ -644,7 +685,7 @@ describe('resolve-request-handler', () => {
       });
       const handlers = resolveRequestHandlers(undefined, route, 'GET', true, renderHandler);
       const requestEv = createRequestEvent(
-        createMockServerRequestEvent(),
+        createMockServerRequestEvent('http://localhost:3000/test/'),
         route,
         handlers,
         '/',

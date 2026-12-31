@@ -113,6 +113,10 @@ function createResolveRequestHandlers() {
       requestHandlers.push(runServerFunction);
     }
 
+    if (isPageRoute) {
+      requestHandlers.push(route.$notFound$ ? fixStaticTrailingSlash : fixTrailingSlash);
+    }
+
     const routeModules = route.$mods$;
     _resolveRequestHandlers(
       routeLoaders,
@@ -147,7 +151,6 @@ function createResolveRequestHandlers() {
       requestHandlers.push(loaderHandler(routeLoaders, route));
       // Per-action handler: returns JSON and exits if IsQAction + Accept: json
       requestHandlers.push(actionHandler(routeActions));
-      requestHandlers.push(route.$notFound$ ? fixStaticTrailingSlash : fixTrailingSlash);
     }
 
     if (isPageRoute) {
@@ -655,6 +658,9 @@ function createResolveRequestHandlers() {
 
   function fixTrailingSlash(ev: RequestEvent) {
     const { basePathname, originalUrl } = ev;
+    if (!originalUrl) {
+      return;
+    }
     const { pathname, search } = originalUrl;
 
     if (!pathname.startsWith('/') || pathname.startsWith('//')) {
