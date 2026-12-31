@@ -81,6 +81,8 @@ function createResolveRequestHandlers() {
        */
       requestHandlers.push(jsonRequestWrapper());
       requestHandlers.push(serverErrorMiddleware(route, renderHandler));
+      // Redirect before middleware so route handlers see the canonical URL.
+      requestHandlers.push(route.$notFound$ ? fixStaticTrailingSlash : fixTrailingSlash);
     }
 
     if (!isPageRoute) {
@@ -147,7 +149,6 @@ function createResolveRequestHandlers() {
       requestHandlers.push(loaderHandler(routeLoaders, route));
       // Per-action handler: returns JSON and exits if IsQAction + Accept: json
       requestHandlers.push(actionHandler(routeActions));
-      requestHandlers.push(route.$notFound$ ? fixStaticTrailingSlash : fixTrailingSlash);
     }
 
     if (isPageRoute) {

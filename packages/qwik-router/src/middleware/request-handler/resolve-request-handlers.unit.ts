@@ -328,10 +328,10 @@ describe('resolve-request-handler', () => {
         vi.fn()
       );
 
-      expect(handlers[2]).toBe(serverPluginOnRequest);
-      expect(handlers[3]).not.toBe(routeOnRequest);
+      expect(handlers[3]).toBe(serverPluginOnRequest);
       expect(handlers[4]).not.toBe(routeOnRequest);
-      handlers[4]({ sharedMap: new Map() } as any);
+      expect(handlers[5]).not.toBe(routeOnRequest);
+      handlers[5]({ sharedMap: new Map() } as any);
       expect(routeOnRequest).toHaveBeenCalledTimes(1);
     });
   });
@@ -622,6 +622,29 @@ describe('resolve-request-handler', () => {
       expect(handlers).toContain(fixStaticTrailingSlash);
       expect(handlers).not.toContain(fixTrailingSlash);
     });
+
+    it('should redirect before route middleware runs', async () => {
+      const onRequest = vi.fn();
+      const route: LoadedRoute = {
+        $routeName$: '/about/',
+        $params$: {},
+        $mods$: [{ onRequest } as RouteModule, justHiModule as RouteModule],
+      };
+
+      const handlers = resolveRequestHandlers(undefined, route, 'GET', false, vi.fn());
+      globalThis.__NO_TRAILING_SLASH__ = false;
+      const requestEv = createRequestEvent(
+        createMockServerRequestEvent('http://localhost:3000/about'),
+        route,
+        handlers,
+        '/',
+        vi.fn()
+      );
+
+      await expect(requestEv.next()).rejects.toBeInstanceOf(RedirectMessage);
+      expect(requestEv.headers.get('Location')).toBe('/about/');
+      expect(onRequest).not.toHaveBeenCalled();
+    });
   });
 
   describe('server error handling', () => {
@@ -644,7 +667,7 @@ describe('resolve-request-handler', () => {
       });
       const handlers = resolveRequestHandlers(undefined, route, 'GET', true, renderHandler);
       const requestEv = createRequestEvent(
-        createMockServerRequestEvent(),
+        createMockServerRequestEvent('http://localhost:3000/test/'),
         route,
         handlers,
         '/',
