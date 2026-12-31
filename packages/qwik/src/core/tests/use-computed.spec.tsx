@@ -1,4 +1,5 @@
-import { $ } from '@qwik.dev/core';
+import { $, getLocale } from '@qwik.dev/core';
+import { renderToString } from '@qwik.dev/core/server';
 import {
   _ComputedSignalInternal as ComputedSignalInternal,
   Fragment as Component,
@@ -2140,5 +2141,24 @@ describe.each([
       expect(document.querySelector('main')!.textContent).toBe('');
       expect(waiting.user!.$errorEffects$?.size ?? 0).toBe(0);
     });
+  });
+});
+
+describe('ssrRenderToDom: useComputed locale', () => {
+  it('should read request locale inside computed during SSR', async () => {
+    const Cmp = component$(() => {
+      const computed = useComputed$(() => getLocale('none'));
+      return (
+        <p>
+          {getLocale('none')}|{computed.value}
+        </p>
+      );
+    });
+
+    const result = await renderToString(<Cmp />, {
+      containerTagName: 'div',
+      serverData: { locale: 'fr' },
+    });
+    expect(result.html).toContain('fr|fr');
   });
 });

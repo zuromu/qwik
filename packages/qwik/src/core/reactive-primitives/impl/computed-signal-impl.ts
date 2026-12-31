@@ -565,16 +565,17 @@ export class ComputedSignalImpl<T, S extends QRLInternal = ComputeQRL<T>>
       }
       return invokeApply(iCtx, computeFn, [job]);
     }
-    const container = (this.$container$ ||= tryGetInvokeContext()?.$container$ || null);
+    const iCtx = tryGetInvokeContext();
+    const container = (this.$container$ ||= iCtx?.$container$ || null);
     const subscriber = getSubscriber(this, EffectProperty.VNODE);
     if (container) {
       clearEffectSubscription(container, subscriber);
     }
-    const ctx = newInvokeContext();
+    const ctx = newInvokeContext(iCtx?.$locale$ || container?.$locale$);
     const isOnServer = qTest ? isServerPlatform() : isServer;
     ctx.$container$ =
       (isOnServer && __EXPERIMENTAL__.pendingBoundary
-        ? getEffectSerializationContainer(tryGetInvokeContext()?.$container$, container)
+        ? getEffectSerializationContainer(iCtx?.$container$, container)
         : container) || undefined;
     ctx.$effectSubscriber$ = subscriber;
     return invokeApply(ctx, computeFn, [job]);
